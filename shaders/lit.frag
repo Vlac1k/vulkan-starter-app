@@ -3,6 +3,7 @@
 layout(location = 0) in vec3 frag_world_position;
 layout(location = 1) in vec3 frag_normal;
 layout(location = 2) in vec2 frag_uv;
+layout(location = 3) in vec4 frag_light_clip; // позиция точки в пространстве "солнца"
 
 layout(set = 0, binding = 0, std140) uniform SceneData {
     mat4 view_proj;
@@ -10,7 +11,11 @@ layout(set = 0, binding = 0, std140) uniform SceneData {
     vec4 ambient;
     vec4 dir_direction;
     vec4 dir_color;
+    mat4 light_view_proj;
+    vec4 shadow_params;
 } scene;
+
+layout(set = 0, binding = 1) uniform sampler2DShadow shadow_map;
 
 layout(set = 1, binding = 0, std140) uniform ModelData {
     mat4 model;
@@ -21,16 +26,27 @@ layout(set = 1, binding = 0, std140) uniform ModelData {
 
 layout(set = 1, binding = 1) uniform sampler2D albedo_texture;
 
-layout(push_constant) uniform PushConstants {
-    uint flags; // бит 0: включить нетривиальное сэмплирование
-    float time;
-    float emissive_strength;
-    float uv_scale;
-} pc;
-
-const uint FLAG_NONTRIVIAL_SAMPLING = 1u;
-
 layout(location = 0) out vec4 out_color;
+
+float shadowFactor(vec4 light_clip, float n_dot_l) {
+    if (scene.shadow_params.y < 0.5) {
+        return 1.0;
+    }
+
+    // Перспективное деление
+    vec3 ndc = light_clip.xyz / light_clip.w;
+
+    vec2 uv = ndc.xy * 0.5 + 0.5;
+
+    // За пределами карты теней тени нет.
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || ndc.z > 1.0) {
+        return 1.0;
+    }
+
+    float bias = max(scene.shadow_params.x * (1.0 - n_dot_l), scene.shadow_params.x * 0.25);
+
+    return texture(shadow_map, vec3(uv, ndc.z - bias));
+}
 
 void main() {
     vec3 N = normalize(frag_normal);
@@ -38,31 +54,10 @@ void main() {
     vec3 L = normalize(-scene.dir_direction.xyz);
     vec3 light = scene.dir_color.rgb * scene.dir_color.w;
 
-    vec3 albedo;
-    vec3 emissive = vec3(0.0);
+    // Альбедо из текстуры, умноженное на оттенок из интерфейса
+    vec3 albedo = texture(albedo_texture, frag_uv).rgb * object.albedo.rgb;
 
-    if ((pc.flags & FLAG_NONTRIVIAL_SAMPLING) != 0u) {
-        float t = pc.time;
-
-        vec2 uv_a = frag_uv + vec2(0.05, 0.03) * t;
-        vec3 sample_a = texture(albedo_texture, uv_a).rgb;
-
-        float angle = 0.4 * t;
-        mat2 rotation = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
-        vec2 uv_b = rotation * (frag_uv - 0.5) * pc.uv_scale + 0.5;
-        vec3 sample_b = texture(albedo_texture, uv_b).rgb;
-
-        vec3 modulation = 0.6 + 0.4 * cos(t + vec3(0.0, 2.1, 4.2));
-
-        albedo = sample_a * modulation * object.albedo.rgb;
-
-        float pulse = 0.5 + 0.5 * sin(2.0 * t);
-        emissive = sample_b * modulation * pc.emissive_strength * pulse;
-    } else {
-        albedo = texture(albedo_texture, frag_uv).rgb * object.albedo.rgb;
-    }
-
-    // Рассеянный свет
+    // Рассеянный свет: тень на него не влияет
     vec3 ambient = scene.ambient.rgb * scene.ambient.w * albedo;
 
     // Диффузная составляющая
@@ -74,5 +69,8 @@ void main() {
     float spec = pow(max(dot(N, H), 0.0), object.specular.w);
     vec3 specular = light * object.specular.rgb * (n_dot_l > 0.0 ? spec : 0.0);
 
-    out_color = vec4(ambient + diffuse + specular + emissive, 1.0);
+    // тень ослабляет только свет от солнца
+    float shadow = shadowFactor(frag_light_clip, n_dot_l);
+
+    out_color = vec4(ambient + (diffuse + specular) * shadow, 1.0);
 }
