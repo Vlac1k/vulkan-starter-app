@@ -176,7 +176,7 @@ VkDescriptorSet model_set = VK_NULL_HANDLE;
 
 VkPipelineLayout pipeline_layout = VK_NULL_HANDLE;
 VkPipeline pipeline = VK_NULL_HANDLE;
-VkPipline shadow_pipeline = VK_NULL_HANDLE;
+VkPipeline shadow_pipeline = VK_NULL_HANDLE;
 
 Buffer vertex_buffer;
 Buffer index_buffer;
@@ -515,7 +515,7 @@ bool createAlbedoSampler() {
     return true;
 }
 
-bool createShadowMap():
+bool createShadowMap() {
     VkFormatProperties format_properties{};
     vkGetPhysicalDeviceFormatProperties(context.physical_device, shadow_format, &format_properties);
 
@@ -1235,7 +1235,7 @@ void update(double time) {
     }
  
     if (ImGui::CollapsingHeader("Shadows", ImGuiTreeNodeFlags_DefaultOpen)) {
-        ImGui::Checkbox("Enable shadows", &s.shadows_enabled);
+        ImGui::Checkbox("Enable shadows", &s.shadow_enabled);
         ImGui::SliderFloat("Shadow area (half size)", &s.shadow_extent, 1.0f, 20.0f);
         ImGui::SliderFloat("Depth bias", &s.shadow_bias, 0.0f, 0.02f, "%.5f");
     }
@@ -1329,7 +1329,7 @@ void update(double time) {
     gpu_scene.dir_direction = glm::vec4(light_direction, 0.0f);
     gpu_scene.dir_color = glm::vec4(s.light_color, s.light_intensity);
     gpu_scene.light_view_proj = light_projection * light_view;
-    gpu_scene.shadow_params = glm::vec4(s.shadow_bias, s.shadows_enabled ? 1.0f : 0.0f, 0.0f, 0.0f);
+    gpu_scene.shadow_params = glm::vec4(s.shadow_bias, s.shadow_enabled ? 1.0f : 0.0f, 0.0f, 0.0f);
  
     draw_list.clear();
  
