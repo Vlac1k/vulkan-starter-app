@@ -11,11 +11,11 @@ layout(set = 0, binding = 0, std140) uniform SceneData {
     vec4 ambient;
     vec4 dir_direction;
     vec4 dir_color;
-    mat4 light_view_proj; // проекция * вид с точки зрения солнца
-    vec4 shadow_params; // x - сдвиг глубины, y - тени включены (1 или 0)
+    mat4 light_view_proj;
+    vec4 shadow_params;
 } scene;
 
-// Набор дескрипторов 1: данные модели (динамический uniform buffer).
+// Набор дескрипторов 1: данные модели
 layout(set = 1, binding = 0, std140) uniform ModelData {
     mat4 model;
     mat4 normal_matrix;
@@ -26,7 +26,7 @@ layout(set = 1, binding = 0, std140) uniform ModelData {
 layout(location = 0) out vec3 frag_world_position;
 layout(location = 1) out vec3 frag_normal;
 layout(location = 2) out vec2 frag_uv;
-layout(location = 3) out vec4 frag_light_clip; // позиция точки в пространстве "солнца"
+layout(location = 3) out vec4 frag_light_clip;
 
 void main() {
     vec4 world_position = object.model * vec4(in_position, 1.0);

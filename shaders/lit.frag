@@ -3,7 +3,7 @@
 layout(location = 0) in vec3 frag_world_position;
 layout(location = 1) in vec3 frag_normal;
 layout(location = 2) in vec2 frag_uv;
-layout(location = 3) in vec4 frag_light_clip; // позиция точки в пространстве "солнца"
+layout(location = 3) in vec4 frag_light_clip;
 
 layout(set = 0, binding = 0, std140) uniform SceneData {
     mat4 view_proj;
@@ -33,12 +33,10 @@ float shadowFactor(vec4 light_clip, float n_dot_l) {
         return 1.0;
     }
 
-    // Перспективное деление
     vec3 ndc = light_clip.xyz / light_clip.w;
 
     vec2 uv = ndc.xy * 0.5 + 0.5;
 
-    // За пределами карты теней тени нет.
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || ndc.z > 1.0) {
         return 1.0;
     }
@@ -54,22 +52,17 @@ void main() {
     vec3 L = normalize(-scene.dir_direction.xyz);
     vec3 light = scene.dir_color.rgb * scene.dir_color.w;
 
-    // Альбедо из текстуры, умноженное на оттенок из интерфейса
     vec3 albedo = texture(albedo_texture, frag_uv).rgb * object.albedo.rgb;
 
-    // Рассеянный свет: тень на него не влияет
     vec3 ambient = scene.ambient.rgb * scene.ambient.w * albedo;
 
-    // Диффузная составляющая
     float n_dot_l = max(dot(N, L), 0.0);
     vec3 diffuse = light * albedo * n_dot_l;
 
-    // Зеркальная составляющая
     vec3 H = normalize(L + V);
     float spec = pow(max(dot(N, H), 0.0), object.specular.w);
     vec3 specular = light * object.specular.rgb * (n_dot_l > 0.0 ? spec : 0.0);
 
-    // тень ослабляет только свет от солнца
     float shadow = shadowFactor(frag_light_clip, n_dot_l);
 
     out_color = vec4(ambient + (diffuse + specular) * shadow, 1.0);
